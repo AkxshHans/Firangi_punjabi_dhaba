@@ -185,9 +185,8 @@ footer{background:var(--bg2);overflow:hidden;padding:clamp(50px,6vw,80px) max(6v
 .search{position:sticky;top:0;background:#fff;padding:14px 0 10px;z-index:2}
 .search input{width:100%;font:16px Outfit;padding:12px 16px;border-radius:99px;border:1px solid #ddd;background:#f7f7f7;color:#111}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-top:10px}
-.chips button{flex:none;border:1px solid #ddd;background:#fff;color:#111;border-radius:99px;padding:7px 14px;font-size:14px;min-height:36px}
+.chips button{flex:none;border:1px solid #ddd;background:#fff;color:#111;border-radius:99px;padding:7px 14px;font-size:14px;min-height:36px;cursor:default;pointer-events:none;user-select:none}
 .chips button{transition:background .3s,color .3s,border-color .3s}
-@media(hover:hover){.chips button:hover{border-color:var(--or);color:var(--or)}}
 .chips button.on{background:var(--or);border-color:var(--or);color:#000;font-weight:500}
 .grp{scroll-margin-top:0}
 .chips{scroll-behavior:smooth}
@@ -428,7 +427,7 @@ function murl(p) { return MEDIA[p] || p; }
   <div class="dtop"><button class="back" id="back">← back</button><h3>your order</h3><button class="x" id="close" aria-label="Close">×</button></div>
   <div class="dscroll">
     <div class="pick">
-      <div class="search"><input id="q" type="search" placeholder="Search dishes — naan, biryani, chai…" aria-label="Search dishes"><div class="chips" id="chips"></div><p class="scroll-hint">scroll down to browse all sections ↓</p></div>
+      <div class="search"><input id="q" type="search" placeholder="Search dishes — naan, biryani, chai…" aria-label="Search dishes"><div class="chips" id="chips"></div><p class="scroll-hint">scroll to browse all sections ↓</p></div>
       <div id="list"></div>
     </div>
     <!-- Profile / guest step -->
@@ -524,7 +523,7 @@ addEventListener('resize', () => book.classList.contains('on') && goPage(cur,fal
 /* order drawer */
 const cart = new Map(), drawer = $('#drawer'), scrim = $('#scrim'), list = $('#list'), q = $('#q');
 const cats = Object.keys(MENU);
-$('#chips').innerHTML = cats.map(c => `<button data-jump="${esc(c)}">${esc(c)}</button>`).join('');
+$('#chips').innerHTML = cats.map(c => `<button data-cat-ind="${esc(c)}" tabindex="-1" aria-hidden="true">${esc(c)}</button>`).join('');
 const qtyBox = (n,k) => `<div class="qty"><button data-q="-1" data-n="${esc(n)}" aria-label="One less ${esc(n)}">−</button><span>${k}</span><button data-q="1" data-n="${esc(n)}" aria-label="One more ${esc(n)}">+</button></div>`;
 function renderList(){
   const t = q.value.trim().toLowerCase();
@@ -575,32 +574,26 @@ document.addEventListener('click', e => {
   const o = e.target.closest('[data-order]'); if(o){ closeBook(); openOrder(true); return; }
   const a = e.target.closest('[data-add]'); if(a){ cart.set(a.dataset.add, (cart.get(a.dataset.add)||0)+1); update(); if(a.classList.contains('add-sig')){ a.textContent = '✓'; setTimeout(() => a.textContent = '+', 1200); } return; }
   const m = e.target.closest('[data-q]'); if(m){ cart.set(m.dataset.n, (cart.get(m.dataset.n)||0) + +m.dataset.q); update(); return; }
-  const j = e.target.closest('[data-jump]'); if(j){ if(q.value){ q.value = ''; renderList(); } jumpTo(j.dataset.jump); }
+  /* category chips are scroll indicators only — no click navigation */
 });
 q.addEventListener('input', () => { renderList(); spy(); });
 /* category bar follows the scroll, like a delivery app */
-const ds = $('.dscroll'), chips = $('#chips'); let jumping = 0, activeCat = '';
+const ds = $('.dscroll'), chips = $('#chips'); let activeCat = '';
 const headH = () => $('.search').offsetHeight;
 const relTop = el => el.getBoundingClientRect().top - ds.getBoundingClientRect().top + ds.scrollTop;
 function setActive(c){
   if(c === activeCat) return; activeCat = c;
-  $$('#chips button').forEach(b => { const on = b.dataset.jump === c; b.classList.toggle('on', on); b.setAttribute('aria-current', on);
+  $$('#chips button').forEach(b => { const on = b.dataset.catInd === c; b.classList.toggle('on', on); b.setAttribute('aria-current', on);
     if(on) chips.scrollTo({left: b.offsetLeft - chips.offsetLeft - 8, behavior:'smooth'}); });
 }
 function spy(){
-  if(jumping) return;
   const heads = $$('#list .grp'); if(!heads.length) return;
   const line = ds.scrollTop + headH() + 12; let cur = heads[0].dataset.cat;
   for(const h of heads){ if(relTop(h) <= line) cur = h.dataset.cat; else break; }
   if(ds.scrollTop + ds.clientHeight >= ds.scrollHeight - 4) cur = heads[heads.length-1].dataset.cat;
   setActive(cur);
 }
-function jumpTo(c){
-  const g = document.getElementById('g-' + c.replace(/\W/g,'')); if(!g) return;
-  setActive(c); clearTimeout(jumping);
-  jumping = setTimeout(() => { jumping = 0; spy(); }, 700);
-  ds.scrollTo({top: Math.max(0, relTop(g) - headH() - 4), behavior:'smooth'});
-}
+/* jumpTo removed — chips are scroll-position indicators only */
 const scrollHint = $('.scroll-hint');
 ds.addEventListener('scroll', spy, {passive:true});
 ds.addEventListener('scroll', () => { if(scrollHint && ds.scrollTop > 10) scrollHint.style.display = 'none'; }, {passive:true, once:true});
